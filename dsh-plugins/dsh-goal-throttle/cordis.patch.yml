@@ -1,0 +1,11 @@
+# dsh-goal-throttle bundle patch：goal 轮节流阀。
+# 每轮 goal_round 结束后暂停 goal, 到 interval 再 resume —— 注入频率=1/interval。
+# 间隔优先级: intervalFile(纯文本毫秒) > intervalMs(本配置) ; 值 0 = 不节流(原行为)。
+- insert:
+    - id: dsh-goal-throttle
+      name: 'dsh-goal-throttle'
+      config:
+        intervalMs: 3600000
+        intervalFile: '~/.dsh-goal-interval'
+        pollMs: 15000
+        debug: false

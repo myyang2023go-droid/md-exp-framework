@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>轨迹视图 · MD Exp</title>
+<style>
+  :root{--bg:#14161a;--panel:#1b1e25;--panel-2:#21252e;--border:#2c313c;--text:#d7dbe2;--text-2:#8b919e;--brand:#5b9bff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+  .bar{display:flex;align-items:center;gap:10px;padding:7px 14px;background:var(--panel);border-bottom:1px solid var(--border);flex:none;flex-wrap:wrap}
+  .bar h1{font-size:14px;font-weight:600;margin-right:6px;letter-spacing:.5px}
+  .bar h1::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--brand);margin-right:7px;vertical-align:1px}
+  .bar a{color:var(--text-2);text-decoration:none;font-size:12px}
+  .bar a:hover{color:var(--brand)}
+  select,input[type=checkbox]{font-size:12px}
+  select{border:1px solid var(--border);border-radius:6px;padding:4px 8px;background:var(--panel-2);color:var(--text);max-width:420px;outline:none}
+  input[type=checkbox]{accent-color:var(--brand)}
+  .live{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text-2);user-select:none}
+  .stat{font-size:11px;color:var(--text-2);margin-left:auto;font-family:ui-monospace,monospace}
+  .tbtn{border:1px solid var(--border);background:var(--panel-2);color:var(--text);border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .tbtn:hover{border-color:var(--brand);color:var(--brand)}
+  #view{flex:1;position:relative;min-height:0;min-width:0}
+  #view canvas{display:block}
+  .mid{flex:1;display:flex;min-height:0}
+  #rail{width:240px;flex:none;background:var(--panel);border-right:1px solid var(--border);overflow-y:auto;font-size:12px}
+  #rail::-webkit-scrollbar{width:8px}
+  #rail::-webkit-scrollbar-thumb{background:#333947;border-radius:4px}
+  #pipeHead{padding:8px 12px;font-size:11px;font-weight:600;color:var(--text-2);letter-spacing:1.5px;border-bottom:1px solid var(--border)}
+  #pipeList{border-bottom:1px solid var(--border)}
+  .pi{display:flex;align-items:center;gap:7px;padding:7px 12px;cursor:pointer;user-select:none;border-left:2px solid transparent}
+  .pi:hover{background:var(--panel-2)}
+  .pi.sel{background:var(--panel-2);border-left-color:var(--brand)}
+  .pi-name{font-size:12px;font-weight:600;color:var(--text)}
+  .pi-sub{font-size:10px;color:var(--text-2);margin-left:auto;font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+  .pi-sep{padding:7px 12px 4px;font-size:10px;color:var(--text-2);letter-spacing:1.5px;border-top:1px solid var(--border)}
+  .pp{display:none;padding:10px 12px;flex-direction:column;gap:8px;color:var(--text-2)}
+  .pinfo{font-size:11px;font-family:ui-monospace,monospace;line-height:1.7;white-space:pre}
+  .hint{font-size:11px;color:var(--text-2)}
+  #rail input[type=text]{border:1px solid var(--border);border-radius:6px;padding:5px 7px;font-size:12px;width:100%;font-family:ui-monospace,monospace;background:var(--panel-2);color:var(--text);outline:none}
+  #rail input[type=text]:focus{border-color:var(--brand)}
+  #rail select{width:100%}
+  #rail button{border:0;background:var(--brand);color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+  #rail button.ghost{background:var(--panel-2);color:var(--brand);border:1px solid var(--border)}
+  #rail .row{display:flex;align-items:center;gap:6px}
+  #rail input[type=range]{flex:1;accent-color:var(--brand)}
+  #rail .val{font-family:ui-monospace,monospace;font-size:11px;min-width:38px;text-align:right;color:var(--text)}
+  #selInfo{font-size:11px;color:var(--brand);min-height:13px}
+  #dispInfo{font-size:11px;color:var(--text-2)}
+  #vpCap{position:absolute;top:8px;left:10px;font-size:12px;font-weight:600;color:rgba(215,219,226,.78);text-shadow:0 1px 3px rgba(0,0,0,.7);pointer-events:none;z-index:4}
+  #err{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#3a1d20;color:#f2a3a3;border:1px solid #5c2b2e;border-radius:8px;padding:6px 12px;font-size:12px;display:none;max-width:80%;z-index:5}
+  .tbar{display:flex;align-items:center;gap:10px;padding:7px 14px;background:var(--panel);border-top:1px solid var(--border);flex:none}
+  .tbar button{border:0;background:var(--brand);color:#fff;border-radius:6px;padding:5px 14px;font-size:13px;cursor:pointer;min-width:44px}
+  .tbar button:disabled{background:#333947;color:#6b7280;cursor:default}
+  #slider{flex:1;accent-color:var(--brand)}
+  .flabel{font-size:12px;color:var(--text-2);font-family:ui-monospace,monospace;white-space:nowrap}
+  .legend{display:flex;gap:9px;font-size:11px;color:var(--text-2);flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:3px}
+  .dot{width:9px;height:9px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,.28)}
+  #charts{display:none;background:var(--panel);border-top:1px solid var(--border);flex:none}
+  .cbody{display:none;align-items:stretch;gap:10px;padding:6px 14px 7px;height:124px}
+  .cbody.on{display:flex}
+  .cbody canvas{flex:1;height:100%;min-width:0}
+  #tval{font-size:11px;color:var(--text-2);font-family:ui-monospace,monospace;white-space:pre;line-height:1.5;align-self:center}
+  #prods{font-size:11px;color:var(--text-2);font-family:ui-monospace,monospace;white-space:pre;line-height:1.5;max-width:30%;overflow:hidden;align-self:center}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>轨迹视图</h1>
+  <a href="/workbench">← 工作台</a>
+  <a href="/">状态面板</a>
+  <a href="/pages/trajectory.html">事件轨迹</a>
+  <select id="caseSel"><option value="">加载轨迹清单…</option></select>
+  <label class="live"><input type="checkbox" id="liveChk" checked> 跟随最新</label>
+  <button id="orthoBtn" class="tbtn">正交</button>
+  <button id="shotBtn" class="tbtn">截图 PNG</button>
+  <span class="legend" id="legend"></span>
+  <span class="stat" id="stat"></span>
+</div>
+<div class="mid">
+<div id="rail">
+  <div id="pipeHead">修改器管线</div>
+  <div id="pipeList">
+    <div class="pi sel" data-mod="src"><span class="pi-name">数据源</span><span class="pi-sub" id="pipeFile">-</span></div>
+    <div class="pi" data-mod="bonds"><input type="checkbox" id="bondChk" checked><span class="pi-name">键连</span><span class="pi-sub">Create bonds</span></div>
+    <div class="pi" data-mod="color"><span class="pi-name">着色</span><span class="pi-sub">Color coding</span></div>
+    <div class="pi" data-mod="sel"><span class="pi-name">表达式选择</span><span class="pi-sub">Expression select</span></div>
+    <div class="pi" data-mod="slice"><input type="checkbox" id="sliceOn"><span class="pi-name">切片</span><span class="pi-sub">Slice</span></div>
+    <div class="pi" data-mod="disp"><input type="checkbox" id="dispOn"><span class="pi-name">位移矢量</span><span class="pi-sub">Displacement</span></div>
+    <div class="pi" data-mod="view"><span class="pi-name">显示</span><span class="pi-sub">Display</span></div>
+    <div class="pi-sep">分析</div>
+    <div class="pi" data-mod="thermo"><span class="pi-name">热力学</span><span class="pi-sub">Thermo</span></div>
+    <div class="pi" data-mod="prods"><span class="pi-name">产物</span><span class="pi-sub">Cluster analysis</span></div>
+    <div class="pi" data-mod="rdf"><span class="pi-name">RDF</span><span class="pi-sub">Coordination</span></div>
+    <div class="pi" data-mod="bh"><span class="pi-name">键长/键角</span><span class="pi-sub">Bond analysis</span></div>
+    <div class="pi" data-mod="msd"><span class="pi-name">MSD</span><span class="pi-sub">Mean square disp</span></div>
+  </div>
+  <div id="pipeParams">
+    <div class="pp" data-mod="src" style="display:flex"><span id="pipeSrcInfo" class="pinfo">载入中…</span></div>
+    <div class="pp" data-mod="bonds">
+      <select id="bondSrc"><option value="auto">自动(reax 优先)</option><option value="reax">reax 键表</option><option value="dist">距离判据</option></select>
+      <div class="row">键距<input type="range" id="distScale" min="80" max="200" value="125"><span class="val" id="distScaleVal">1.25×</span></div>
+      <div class="row">键级<input type="range" id="bondBo" min="10" max="100" value="30"><span class="val" id="bondBoVal">0.30</span></div>
+    </div>
+    <div class="pp" data-mod="color">
+      <select id="colorSel"><option value="elem">元素</option><option value="coord">配位数</option><option value="frag">分子</option><option value="q">电荷</option><option value="cna">结构(CNA)</option></select>
+      <span class="hint">图例见顶栏右侧</span>
+    </div>
+    <div class="pp" data-mod="sel">
+      <input type="text" id="exprIn" placeholder="如 coord>=3 and element=='C'" title="变量: id type element x y z q coord;运算: == != < <= > >= and or not">
+      <div class="row"><button id="exprGo" style="flex:1">选中</button><button class="ghost" id="exprClear">清除</button></div>
+      <select id="selMode"><option value="hl">高亮选中</option><option value="only">只看选中</option><option value="hide">隐藏选中</option></select>
+      <span id="selInfo"></span>
+    </div>
+    <div class="pp" data-mod="slice">
+      <select id="sliceAxis"><option value="0">⊥ X 轴</option><option value="1">⊥ Y 轴</option><option value="2">⊥ Z 轴</option></select>
+      <div class="row"><input type="range" id="slicePos" min="0" max="100" value="50"><span class="val" id="sliceVal">50%</span></div>
+      <label class="row"><input type="checkbox" id="sliceInv"> 反转保留侧</label>
+    </div>
+    <div class="pp" data-mod="disp">
+      <div class="row">缩放<input type="range" id="dispScale" min="1" max="100" value="20"><span class="val" id="dispScaleVal">2.0×</span></div>
+      <span id="dispInfo"></span>
+    </div>
+    <div class="pp" data-mod="view">
+      <div class="row">球径<input type="range" id="radMul" min="30" max="200" value="100"><span class="val" id="radVal">1.0×</span></div>
+      <div class="row">键粗<input type="range" id="bondMul" min="30" max="250" value="100"><span class="val" id="bondVal">1.0×</span></div>
+      <div class="row">拖尾<input type="range" id="trailK" min="0" max="20" value="0"><span class="val" id="trailVal">0帧</span></div>
+    </div>
+    <div class="pp" data-mod="thermo"><span class="hint">温度曲线与六量读数在底部面板,随帧联动</span></div>
+    <div class="pp" data-mod="prods"><span class="hint">键图连通分量 → 分子式计数;top8 序列与本帧产物榜在底部面板</span></div>
+    <div class="pp" data-mod="rdf">
+      <select id="rdfPair"></select>
+      <span class="hint">g(r) 曲线在底部面板;空=全对,或选元素对(如 C-O)</span>
+    </div>
+    <div class="pp" data-mod="bh"><span class="hint">键长/键角分布在底部面板(基于当前键连)</span></div>
+    <div class="pp" data-mod="msd"><span class="hint">均方位移(相对帧0,全轨迹 unwrap)在底部面板</span></div>
+  </div>
+</div>
+<div id="view"><div id="err"></div><div id="vpCap">透视</div><canvas id="gizmo" width="80" height="80" style="position:absolute;right:8px;bottom:8px;pointer-events:none"></canvas></div>
+</div>
+<div id="charts">
+  <div class="cbody on" id="pane_thermo"><canvas id="tchart"></canvas><span id="tval"></span></div>
+  <div class="cbody" id="pane_prods"><canvas id="spchart"></canvas><span id="prods"></span></div>
+  <div class="cbody" id="pane_rdf"><canvas id="rdfchart"></canvas></div>
+  <div class="cbody" id="pane_bh"><canvas id="bhchart"></canvas></div>
+  <div class="cbody" id="pane_msd"><canvas id="msdchart"></canvas></div>
+</div>
+<div class="tbar">
+  <button id="playBtn" disabled>▶</button>
+  <input type="range" id="slider" min="0" max="0" value="0" disabled>
+  <span class="flabel" id="flabel">-</span>
+  <select id="speedSel">
+    <option value="1000">1×</option>
+    <option value="400" selected>2.5×</option>
+    <option value="150">6×</option>
+  </select>
+</div>
+<script src="/vendor/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+var CPK={H:"#ffffff",C:"#909090",N:"#3050f8",O:"#ff0d0d",F:"#90e050",Cl:"#1ff01f",Si:"#f0c8a0",P:"#ff8000",S:"#ffff30",Fe:"#e06633",Cu:"#c88033",Al:"#bfa6a6",Mg:"#8aff00",Na:"#ab5cf2",K:"#8f40d4",Ca:"#3dff00",He:"#d9ffff",Li:"#cc80ff",B:"#ffb5b5",Ti:"#bfc2c7",Ni:"#50d050",Zn:"#7d80b0",Br:"#a62929",I:"#940094",Pt:"#d0d0e0",Au:"#ffd123"};
+function elemColor(sym){return CPK[sym]||"#b8b8b8"}
+// OVITO 默认原子半径(经验显示半径,非共价半径):H 明显小于重原子
+var ELEM_RAD={H:0.46,C:0.77,N:0.71,O:0.73,F:0.72,Cl:1.0,Si:1.11,P:1.06,S:1.02,Fe:1.26,Cu:1.28,Al:1.43,Mg:1.6,Na:1.9,K:2.4,Ca:1.9,Li:1.5,B:0.85,Ti:1.47,Ni:1.25,Zn:1.33,Br:1.15,I:1.4,Pt:1.38,Au:1.44};
+function elemRad(sym){return ELEM_RAD[sym]||1.0}
+// 配位数调色板(0..5+),OVITO Coordination analysis 观感
+var COORD_COL=["#9aa0a6","#4f8ef7","#3fbf5f","#e6c93c","#f0862f","#e64545"];
+function coordColor(c){return COORD_COL[Math.min(c,5)]}
+// 分子(键图连通分量)着色:黄金角散色,单原子碎片灰
+function fragColor(root,size){if(size<2)return "#9aa0a6";var h=(root*137.508)%360;return "hsl("+h.toFixed(0)+",60%,52%)"}
+// 电荷渐变:蓝(负)→白(0)→红(正),t∈[0,1]
+function qGrad(t){t=Math.max(0,Math.min(1,t));var r,g,b2;
+  if(t<0.5){var u=t*2;r=Math.round(59+196*u);g=Math.round(110+138*u);b2=247}
+  else{var v=(t-0.5)*2;r=247;g=Math.round(248-150*v);b2=Math.round(247-185*v)}
+  return "rgb("+r+","+g+","+b2+")"}
+
+// CNA 结构调色板:Other灰/FCC绿/HCP橙/BCC蓝/ICO紫(OVITO 观感)
+var CNA_COL=["#9aa0a6","#4dab04","#e5852a","#1076b7","#ab5cd6"];
+var CNA_NAME=["Other","FCC","HCP","BCC","ICO"];
+var cnaCache={},cnaSeq=0;
+
+var view=document.getElementById("view"),errBox=document.getElementById("err");
+var caseSel=document.getElementById("caseSel"),liveChk=document.getElementById("liveChk");
+var bondChk=document.getElementById("bondChk");
+var colorSel=document.getElementById("colorSel");
+var chartsBar=document.getElementById("charts"),tchart=document.getElementById("tchart");
+var tval=document.getElementById("tval"),tctx=tchart.getContext("2d");
+var prods=document.getElementById("prods");
+var spchart=document.getElementById("spchart"),rdfchart=document.getElementById("rdfchart");
+var bhchart=document.getElementById("bhchart"),msdchart=document.getElementById("msdchart");
+var rdfPair=document.getElementById("rdfPair");
+var slider=document.getElementById("slider"),playBtn=document.getElementById("playBtn");
+var flabel=document.getElementById("flabel"),stat=document.getElementById("stat");
+var legend=document.getElementById("legend"),speedSel=document.getElementById("speedSel");
+var exprIn=document.getElementById("exprIn"),exprGo=document.getElementById("exprGo");
+var exprClear=document.getElementById("exprClear"),selModeSel=document.getElementById("selMode");
+var selInfo=document.getElementById("selInfo");
+var sliceOn=document.getElementById("sliceOn"),sliceAxis=document.getElementById("sliceAxis");
+var slicePos=document.getElementById("slicePos"),sliceVal=document.getElementById("sliceVal");
+var sliceInv=document.getElementById("sliceInv");
+var radMulIn=document.getElementById("radMul"),radVal=document.getElementById("radVal");
+var bondMulIn=document.getElementById("bondMul"),bondVal=document.getElementById("bondVal");
+var dispOn=document.getElementById("dispOn"),dispScaleIn=document.getElementById("dispScale");
+var dispScaleVal=document.getElementById("dispScaleVal"),dispInfo=document.getElementById("dispInfo");
+var orthoBtn=document.getElementById("orthoBtn"),shotBtn=document.getElementById("shotBtn");
+var trailKIn=document.getElementById("trailK"),trailVal=document.getElementById("trailVal");
+var bondSrcSel=document.getElementById("bondSrc"),distScaleIn=document.getElementById("distScale");
+var distScaleVal=document.getElementById("distScaleVal"),bondBoIn=document.getElementById("bondBo"),bondBoVal=document.getElementById("bondBoVal");
+var bondBoTouched=false;
+var vpCap=document.getElementById("vpCap"),pipeFile=document.getElementById("pipeFile"),pipeSrcInfo=document.getElementById("pipeSrcInfo");
+
+function showErr(m){errBox.textContent=m;errBox.style.display=m?"block":"none"}
+
+// --- three 场景 ---
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x14161a);
+var camera=new THREE.PerspectiveCamera(50,1,0.1,10000);
+var orthoMode=false,perspCam=camera,orthoCam=new THREE.OrthographicCamera(-50,50,50,-50,0.1,10000);
+var renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+view.appendChild(renderer.domElement);
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+var dl=new THREE.DirectionalLight(0xffffff,0.95);dl.position.set(1,1.5,2);scene.add(dl);
+var dl2=new THREE.DirectionalLight(0x8fa8ff,0.25);dl2.position.set(-2,-1,-1.5);scene.add(dl2);
+var atomMesh=null,boxLines=null,bondMesh=null;
+var gizmo=document.getElementById("gizmo"),gz=gizmo.getContext("2d");
+
+function resize(){var w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);renderer.setPixelRatio(window.devicePixelRatio||1);
+  perspCam.aspect=w/h;perspCam.updateProjectionMatrix();
+  orthoCam.aspect=w/h;
+  if(orthoMode)applyCam();
+  if(cur&&frames.length&&frames[cur.idx]){drawThermo(frames[cur.idx].t);if(cur.fr)refreshCharts(cur.fr)}}
+window.addEventListener("resize",resize);resize();
+
+// --- 手写轨道控制:左拖转/右拖平/滚轮缩(球坐标绕 target) ---
+var target=new THREE.Vector3(),sph={r:100,theta:Math.PI/4,phi:Math.PI/3};
+function applyCam(){var sp=Math.sin(sph.phi),x=sph.r*sp*Math.sin(sph.theta),y=sph.r*Math.cos(sph.phi),z=sph.r*sp*Math.cos(sph.theta);
+  camera.position.set(target.x+x,target.y+y,target.z+z);camera.lookAt(target);
+  if(orthoMode){var h2=sph.r*0.6,w2=h2*camera.aspect;camera.left=-w2;camera.right=w2;camera.top=h2;camera.bottom=-h2;camera.updateProjectionMatrix()}}
+var drag=null;
+renderer.domElement.addEventListener("mousedown",function(e){drag={b:e.button,x:e.clientX,y:e.clientY};e.preventDefault()});
+window.addEventListener("mousemove",function(e){if(!drag)return;var dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.b===0){sph.theta-=dx*0.008;sph.phi=Math.max(0.05,Math.min(Math.PI-0.05,sph.phi-dy*0.008))}
+  else if(drag.b===2){var k=sph.r*0.0016;var right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);var up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);target.addScaledVector(right,-dx*k);target.addScaledVector(up,dy*k)}
+  applyCam()});
+window.addEventListener("mouseup",function(){drag=null});
+renderer.domElement.addEventListener("contextmenu",function(e){e.preventDefault()});
+renderer.domElement.addEventListener("wheel",function(e){e.preventDefault();sph.r=Math.max(1,Math.min(5000,sph.r*(1+e.deltaY*0.001)));applyCam()},{passive:false});
+function drawGizmo(){
+  var W=gizmo.width,H=gizmo.height;gz.clearRect(0,0,W,H);
+  gz.fillStyle="rgba(20,22,26,.55)";gz.beginPath();gz.arc(W/2,H/2,W/2-1,0,7);gz.fill();
+  gz.strokeStyle="#2c313c";gz.lineWidth=1;gz.beginPath();gz.arc(W/2,H/2,W/2-1.5,0,7);gz.stroke();
+  var q=camera.quaternion.clone().invert();
+  var axes=[[1,0,0,"#e64545","X"],[0,1,0,"#3fbf5f","Y"],[0,0,1,"#4f8ef7","Z"]];
+  gz.font="10px sans-serif";gz.textAlign="center";
+  axes.forEach(function(a2){
+    var v=new THREE.Vector3(a2[0],a2[1],a2[2]).applyQuaternion(q);
+    var x2=W/2+v.x*W*0.36,y2=H/2-v.y*H*0.36;
+    gz.strokeStyle=a2[3];gz.lineWidth=1.6;gz.beginPath();gz.moveTo(W/2,H/2);gz.lineTo(x2,y2);gz.stroke();
+    gz.fillStyle=a2[3];gz.fillText(a2[4],W/2+v.x*W*0.48,H/2-v.y*H*0.48+3);
+  });
+}
+(function loop(){requestAnimationFrame(loop);renderer.render(scene,camera);drawGizmo()})();
+
+// --- 状态 ---
+var cur=null,frames=[],elements={},thermo=null,playing=false,playTimer=null,loadSeq=0,frameBusy=false;
+var selMask=null,slice={on:false,axis:0,pos:0.5,invert:false},radMul=1,bondMul=1;
+var speciesTs=null,msdData=null,msdKey=null,ctab="thermo",chartSeq=0,indexSeq=0;
+var disp={scale:2,data:null,fi:-1,seq:0},arrowMesh=null;
+var trailBuf=[],trailMesh=null,lastTrailIdx=-1;
+
+function fetchCna(fi){
+  if(!cur)return;
+  var seq=++cnaSeq;
+  fetch("/api/traj_cna?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+fi)
+    .then(function(r){return r.json()}).then(function(d){
+      if(seq!==cnaSeq||d.error)return;
+      cnaCache[fi]=d;
+      if(colorSel.value==="cna"&&cur&&cur.idx===fi){setLegend();buildFrame(cur.fr)}
+    }).catch(function(){});
+}
+function fetchDisp(fi){
+  if(!cur)return;
+  var seq=++disp.seq;
+  dispInfo.textContent="位移计算中…";
+  fetch("/api/traj_disp?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+fi)
+    .then(function(r){return r.json()}).then(function(d){
+      if(seq!==disp.seq)return;
+      if(d.error){dispInfo.textContent="✗ "+d.error;disp.data=null;return}
+      disp.data=d;disp.fi=fi;
+      dispInfo.textContent="t="+d.ref_t+" → t="+d.t+" · "+d.ids.length+" 原子";
+      if(cur&&cur.fr)buildFrame(cur.fr);
+    }).catch(function(){dispInfo.textContent="✗ 网络错误"});
+}
+
+function setLegend(){
+  var cm=colorSel.value;
+  if(cm==="q"&&cur&&cur.fr&&cur.fr.q){
+    var qa=0;cur.fr.q.forEach(function(v){var a=Math.abs(v);if(a>qa)qa=a});
+    var stops=[];for(var si=0;si<=10;si++)stops.push(qGrad(si/10));
+    legend.innerHTML='<span>-'+qa.toFixed(2)+'</span><span style="width:110px;height:10px;border-radius:3px;border:1px solid rgba(255,255,255,.25);background:linear-gradient(to right,'+stops.join(",")+')"></span><span>+'+qa.toFixed(2)+' e</span>';
+    return;
+  }
+  if(cm==="coord"){legend.innerHTML=COORD_COL.map(function(c,i){return '<span><i class="dot" style="background:'+c+'"></i>'+(i<5?i:'5+')+'</span>'}).join("");return}
+  if(cm==="cna"){
+    var cd=cur&&cur.idx!=null?cnaCache[cur.idx]:null;
+    if(cd&&cd.counts){legend.innerHTML=CNA_NAME.map(function(nm,k){return '<span><i class="dot" style="background:'+CNA_COL[k]+'"></i>'+nm+' '+cd.counts[nm]+'</span>'}).join("");return}
+    legend.innerHTML=CNA_NAME.map(function(nm,k){return '<span><i class="dot" style="background:'+CNA_COL[k]+'"></i>'+nm+'</span>'}).join("");
+    return;
+  }
+  if(cm==="frag"){legend.innerHTML='<span style="color:var(--text-2)">每分子一色(灰=单原子)</span>';return}
+  var seen={},html=[];Object.keys(elements).forEach(function(t){var s=elements[t];if(!seen[s]){seen[s]=1;html.push('<span><i class="dot" style="background:'+elemColor(s)+'"></i>'+s+'</span>')}});legend.innerHTML=html.join("");
+}
+
+function buildFrame(fr){
+  var n=fr.natoms,box=fr.box;
+  var cx=(box[0][0]+box[0][1])/2,cy=(box[1][0]+box[1][1])/2,cz=(box[2][0]+box[2][1])/2;
+  var diag=Math.sqrt(Math.pow(box[0][1]-box[0][0],2)+Math.pow(box[1][1]-box[1][0],2)+Math.pow(box[2][1]-box[2][0],2));
+  if(atomMesh){scene.remove(atomMesh);atomMesh.geometry.dispose();atomMesh.material.dispose();atomMesh=null}
+  if(boxLines){scene.remove(boxLines);boxLines.geometry.dispose();boxLines=null}
+  if(bondMesh){scene.remove(bondMesh);bondMesh.geometry.dispose();bondMesh.material.dispose();bondMesh=null}
+  if(arrowMesh){scene.remove(arrowMesh);arrowMesh.geometry.dispose();arrowMesh.material.dispose();arrowMesh=null}
+  if(trailMesh){scene.remove(trailMesh);trailMesh.geometry.dispose();trailMesh.material.dispose();trailMesh=null}
+  var radius=Math.max(0.15,Math.min(2.5,diag/120));
+  // 有键时球径缩到 0.6×:球棍模型(OVITO 默认观感),否则键被球吞没
+  var nb=fr.bonds?fr.bonds.length/2:0;
+  var atomR=nb?radius*0.6:radius;
+  var geo=new THREE.SphereGeometry(1,12,10); // 单位球,逐实例按元素半径缩放
+  var mat=new THREE.MeshLambertMaterial();
+  var coord=null,frag=null;
+  if(nb){
+    coord=new Array(n).fill(0);
+    var par=new Array(n);for(var pi=0;pi<n;pi++)par[pi]=pi;
+    var find=function(x){while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x};
+    for(var k2=0;k2<nb;k2++){
+      var fa=fr.bonds[k2*2],fb=fr.bonds[k2*2+1];
+      coord[fa]++;coord[fb]++;
+      var ra=find(fa),rb=find(fb);if(ra!==rb)par[ra]=rb;
+    }
+    frag={find:find,size:{}};
+    for(var pi2=0;pi2<n;pi2++){var r2=find(pi2);frag.size[r2]=(frag.size[r2]||0)+1}
+  }
+  var cmode=colorSel.value;
+  var useCoord=cmode==="coord"&&coord,useFrag=cmode==="frag"&&frag;
+  var useQ=cmode==="q"&&fr.q;
+  var useCna=cmode==="cna";
+  var cnaArr=useCna?cnaCache[cur.idx]:null;
+  if(useCna&&!cnaArr){fetchCna(cur.idx)} // 异步补齐后自动重建
+  // 对称范围:max(|qmin|,|qmax|),让 0 正好落白
+  var qAbs=0;
+  if(useQ){for(var qi=0;qi<n;qi++){var av=Math.abs(fr.q[qi]);if(av>qAbs)qAbs=av}if(qAbs<1e-6)qAbs=1e-6}
+  function colorOf(i){
+    if(useCoord)return coordColor(coord[i]);
+    if(useFrag){var r=frag.find(i);return fragColor(r,frag.size[r])}
+    if(useQ)return qGrad(0.5+0.5*fr.q[i]/qAbs);
+    if(useCna)return cnaArr?CNA_COL[cnaArr.cna[i]]:"#cccccc";
+    return elemColor(elements[String(fr.types[i])]||("T"+fr.types[i]));
+  }
+  // 可见性:切片 × 选择(只看/隐藏)
+  var ax=slice.axis,pLo=box[ax][0],pHi=box[ax][1],plane=pLo+slice.pos*(pHi-pLo);
+  var selMode=selModeSel.value;
+  var vis=new Array(n),nv=0;
+  for(var vi=0;vi<n;vi++){
+    var v=true;
+    if(slice.on){var cc=fr.xyz[vi*3+ax];v=slice.invert?cc>plane:cc<=plane}
+    if(v&&selMask&&selMode==="only")v=!!selMask[vi];
+    if(v&&selMask&&selMode==="hide")v=!selMask[vi];
+    vis[vi]=v;if(v)nv++;
+  }
+  atomMesh=new THREE.InstancedMesh(geo,mat,Math.max(1,nv));
+  var m=new THREE.Matrix4(),col=new THREE.Color();
+  var radScale=atomR/0.77,qid=new THREE.Quaternion(),scl=new THREE.Vector3();
+  var slot=0;
+  for(var i=0;i<n;i++){
+    if(!vis[i])continue;
+    var sym=elements[String(fr.types[i])]||("T"+fr.types[i]);
+    var ar=radScale*elemRad(sym)*radMul;
+    scl.set(ar,ar,ar);
+    m.compose(new THREE.Vector3(fr.xyz[i*3]-cx,fr.xyz[i*3+1]-cy,fr.xyz[i*3+2]-cz),qid,scl);
+    atomMesh.setMatrixAt(slot,m);
+    col.set(colorOf(i));
+    if(selMask&&selMode==="hl"){if(selMask[i])col.lerp(new THREE.Color(1,1,1),0.45);else col.lerp(new THREE.Color(0.5,0.5,0.5),0.6)}
+    atomMesh.setColorAt(slot,col);
+    slot++;
+  }
+  atomMesh.instanceMatrix.needsUpdate=true;
+  if(atomMesh.instanceColor)atomMesh.instanceColor.needsUpdate=true;
+  scene.add(atomMesh);
+  // 键连:一键两半圆柱(atom→中点),各染各原子色(OVITO 式)
+  if(nb){
+    var nbv=0;
+    for(var kc=0;kc<nb;kc++){if(vis[fr.bonds[kc*2]]&&vis[fr.bonds[kc*2+1]])nbv++}
+    var br=radius*0.28*bondMul;
+    var bg2=new THREE.CylinderGeometry(1,1,1,8,1,true);
+    bg2.translate(0,0.5,0); // 原点移到底面:pos=原子位,scaleY=半键长
+    bondMesh=new THREE.InstancedMesh(bg2,new THREE.MeshLambertMaterial(),Math.max(1,nbv*2));
+    var up=new THREE.Vector3(0,1,0),q=new THREE.Quaternion();
+    var va=new THREE.Vector3(),vb=new THREE.Vector3(),dir=new THREE.Vector3();
+    var kb=0;
+    for(var k=0;k<nb;k++){
+      var ia=fr.bonds[k*2],ib=fr.bonds[k*2+1];
+      if(!vis[ia]||!vis[ib])continue;
+      va.set(fr.xyz[ia*3]-cx,fr.xyz[ia*3+1]-cy,fr.xyz[ia*3+2]-cz);
+      vb.set(fr.xyz[ib*3]-cx,fr.xyz[ib*3+1]-cy,fr.xyz[ib*3+2]-cz);
+      dir.subVectors(vb,va);
+      // 最小镜像:xs 是回卷坐标,跨周期键要沿盒面折回(307/5251 根实测)
+      var Lx=box[0][1]-box[0][0],Ly=box[1][1]-box[1][0],Lz=box[2][1]-box[2][0];
+      dir.x-=Math.round(dir.x/Lx)*Lx;dir.y-=Math.round(dir.y/Ly)*Ly;dir.z-=Math.round(dir.z/Lz)*Lz;
+      var bl=dir.length();
+      if(bl<1e-6)continue;
+      q.setFromUnitVectors(up,dir.clone().normalize());
+      m.compose(va,q,new THREE.Vector3(br,bl/2,br));
+      bondMesh.setMatrixAt(kb*2,m);
+      col.set(colorOf(ia));
+      bondMesh.setColorAt(kb*2,col);
+      m.compose(va.clone().addScaledVector(dir,0.5),q,new THREE.Vector3(br,bl/2,br));
+      bondMesh.setMatrixAt(kb*2+1,m);
+      col.set(colorOf(ib));
+      bondMesh.setColorAt(kb*2+1,col);
+      kb++;
+    }
+    // bl≈0 跳过的尾巴槽位置零,防原点冒出单位圆柱
+    var zero=new THREE.Matrix4().makeScale(0,0,0);
+    for(var kk=kb*2;kk<nbv*2;kk++)bondMesh.setMatrixAt(kk,zero);
+    bondMesh.instanceMatrix.needsUpdate=true;
+    if(bondMesh.instanceColor)bondMesh.instanceColor.needsUpdate=true;
+    scene.add(bondMesh);
+  }
+  // 位移箭头:相对帧0 unwrap 位移,锥体沿矢量方向(底在原子处),长度×缩放
+  if(dispOn.checked&&disp.data&&disp.fi===cur.idx){
+    var rowOf={};for(var ri=0;ri<n;ri++)rowOf[fr.ids[ri]]=ri;
+    var dd=disp.data,arrs=[];
+    for(var di=0;di<dd.ids.length;di++){
+      var row=rowOf[dd.ids[di]];
+      if(row==null||!vis[row])continue;
+      var vx=dd.d[di*3]*disp.scale,vy=dd.d[di*3+1]*disp.scale,vz=dd.d[di*3+2]*disp.scale;
+      var vl=Math.sqrt(vx*vx+vy*vy+vz*vz);
+      if(vl<0.05)continue;
+      arrs.push([row,vx,vy,vz,vl]);
+    }
+    if(arrs.length){
+      var cg=new THREE.ConeGeometry(0.28,1,6);cg.translate(0,0.5,0);
+      arrowMesh=new THREE.InstancedMesh(cg,new THREE.MeshLambertMaterial({color:0x1076b7}),arrs.length);
+      var am=new THREE.Matrix4(),aq=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0);
+      var aw=Math.max(0.3,radScale*0.9);
+      arrs.forEach(function(a2,k3){
+        var row=a2[0];
+        aq.setFromUnitVectors(up,new THREE.Vector3(a2[1]/a2[4],a2[2]/a2[4],a2[3]/a2[4]));
+        am.compose(new THREE.Vector3(fr.xyz[row*3]-cx,fr.xyz[row*3+1]-cy,fr.xyz[row*3+2]-cz),aq,new THREE.Vector3(aw,a2[4],aw));
+        arrowMesh.setMatrixAt(k3,am);
+      });
+      arrowMesh.instanceMatrix.needsUpdate=true;
+      scene.add(arrowMesh);
+    }
+  }
+  // 拖尾:trailBuf 里近 K 帧(含当前)逐原子连线,相邻帧最小镜像折回
+  if(trailBuf.length>1){
+    var Lx2=box[0][1]-box[0][0],Ly2=box[1][1]-box[1][0],Lz2=box[2][1]-box[2][0];
+    var tpos=[];
+    for(var tb=1;tb<trailBuf.length;tb++){
+      var pa=trailBuf[tb-1],pb=trailBuf[tb];
+      var rowA={};for(var ta=0;ta<pa.ids.length;ta++)rowA[pa.ids[ta]]=ta;
+      for(var tb2=0;tb2<pb.ids.length;tb2++){
+        var ra2=rowA[pb.ids[tb2]];
+        if(ra2==null)continue;
+        var x1=pa.xyz[ra2*3],y1=pa.xyz[ra2*3+1],z1=pa.xyz[ra2*3+2];
+        var dx2=pb.xyz[tb2*3]-x1,dy2=pb.xyz[tb2*3+1]-y1,dz2=pb.xyz[tb2*3+2]-z1;
+        dx2-=Math.round(dx2/Lx2)*Lx2;dy2-=Math.round(dy2/Ly2)*Ly2;dz2-=Math.round(dz2/Lz2)*Lz2;
+        tpos.push(x1-cx,y1-cy,z1-cz,x1+dx2-cx,y1+dy2-cy,z1+dz2-cz);
+      }
+    }
+    if(tpos.length){
+      var tg=new THREE.BufferGeometry();
+      tg.setAttribute("position",new THREE.Float32BufferAttribute(tpos,3));
+      trailMesh=new THREE.LineSegments(tg,new THREE.LineBasicMaterial({color:0x8fa8c8,transparent:true,opacity:0.55}));
+      scene.add(trailMesh);
+    }
+  }
+  var hb=[box[0][0]-cx,box[1][0]-cy,box[2][0]-cz],ub=[box[0][1]-cx,box[1][1]-cy,box[2][1]-cz];
+  var v=[[hb[0],hb[1],hb[2]],[ub[0],hb[1],hb[2]],[ub[0],ub[1],hb[2]],[hb[0],ub[1],hb[2]],
+         [hb[0],hb[1],ub[2]],[ub[0],hb[1],ub[2]],[ub[0],ub[1],ub[2]],[hb[0],ub[1],ub[2]]];
+  var edges=[0,1,1,2,2,3,3,0,4,5,5,6,6,7,7,4,0,4,1,5,2,6,3,7],pos=[];
+  edges.forEach(function(i){pos.push(v[i][0],v[i][1],v[i][2])});
+  var bg=new THREE.BufferGeometry();bg.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  boxLines=new THREE.LineSegments(bg,new THREE.LineBasicMaterial({color:0x4a5160}));
+  scene.add(boxLines);
+  if(!cur._camInit){target.set(0,0,0);sph.r=diag*1.4;cur._camInit=1;applyCam()}
+  flabel.textContent="帧 "+(cur.idx+1)+"/"+frames.length+" · t="+fr.t;
+  stat.textContent=(nv!==n?nv+"/":"")+n+" 原子"+(nb?" · "+nb+" 键("+(fr.bonds_src==="dist"?"距离":"reax")+")":"")+(fr.bonds_t!=null&&fr.bonds_t!==fr.t?" · 键@t="+fr.bonds_t:"")+" · "+Math.round(cur.size/1024)+"KB · "+new Date(cur.mtime*1000).toLocaleTimeString();
+  pipeSrcInfo.textContent=cur.file+"\n"+n+" 原子"+(nb?" · "+nb+" 键":"")+"\n帧 "+(cur.idx+1)+"/"+frames.length+" · t="+fr.t;
+  updateThermo(fr.t);
+  refreshCharts(fr);
+}
+
+// --- 热力学条:Temp 曲线 + 当前帧读数(Temp/TotEng/Density/Press 有几列显示几列) ---
+var T_SHOW=[["Temp","K"],["TotEng","kcal/mol"],["PotEng","kcal/mol"],["Density","g/cm³"],["Press","atm"],["Volume","Å³"]];
+function thermoNear(t){
+  if(!thermo||!thermo.steps.length)return -1;
+  var s=thermo.steps,lo=0,hi=s.length-1;
+  while(lo<hi){var mid=(lo+hi)>>1;if(s[mid]<t)lo=mid+1;else hi=mid}
+  if(lo>0&&Math.abs(s[lo-1]-t)<=Math.abs(s[lo]-t))return lo-1;
+  return lo;
+}
+function drawThermo(t){
+  var i=thermoNear(t);
+  if(!thermo){tval.textContent="无热力学数据";tctx.clearRect(0,0,tchart.width,tchart.height);return}
+  var cols=thermo.cols,out=[];
+  T_SHOW.forEach(function(p){var ci=cols.indexOf(p[0]);if(ci>=0&&i>=0){var v=thermo.rows[p[0]][i];out.push(p[0]+"="+(Math.abs(v)>=1000?v.toFixed(0):v.toFixed(2))+" "+p[1])}});
+  tval.textContent=out.join("\n");
+  var w=tchart.clientWidth,h=tchart.clientHeight;
+  if(!w||!h)return;
+  var dpr=window.devicePixelRatio||1;
+  if(tchart.width!==w*dpr){tchart.width=w*dpr;tchart.height=h*dpr}
+  tctx.setTransform(dpr,0,0,dpr,0,0);tctx.clearRect(0,0,w,h);
+  var ti=cols.indexOf("Temp");if(ti<0)return;
+  var ys=thermo.rows.Temp,n=ys.length;if(!n)return;
+  var mn=Math.min.apply(null,ys),mx=Math.max.apply(null,ys);if(mx-mn<1e-9)mx=mn+1;
+  var pad=(mx-mn)*0.06;mn-=pad;mx+=pad;
+  var a=axesBox(tctx,AX_L,AX_T,w-AX_L-AX_R,h-AX_T-AX_B,0,Math.max(1,n-1),mn,mx,"帧","Temp K");
+  tctx.strokeStyle="#e6a23c";tctx.lineWidth=1.2;tctx.beginPath();
+  for(var k=0;k<n;k++){var x=a.x(k),y=a.y(Math.max(mn,Math.min(mx,ys[k])));if(k)tctx.lineTo(x,y);else tctx.moveTo(x,y)}
+  tctx.stroke();
+  if(i>=0){var xi=a.x(i);tctx.strokeStyle="#5b9bff";tctx.setLineDash([3,3]);tctx.beginPath();tctx.moveTo(xi,a.oy);tctx.lineTo(xi,a.oy+a.H);tctx.stroke();tctx.setLineDash([])}
+}
+function updateThermo(t){drawThermo(t)}
+
+// --- 图表坐标系:nice tick(1/2/5 步进)+ 网格 + 轴框,所有图表共用 ---
+function niceTicks(lo,hi,n){
+  if(!(hi>lo))hi=lo+1;
+  var raw=(hi-lo)/Math.max(1,n),p=Math.pow(10,Math.floor(Math.log10(raw))),d=raw/p;
+  var step=d<1.5?p:d<3.5?2*p:d<7.5?5*p:10*p;
+  var out=[],v=Math.ceil(lo/step-1e-9)*step;
+  for(;v<=hi+1e-9;v+=step)out.push(v);
+  return{step:step,ticks:out};
+}
+function fmtT(v,step){
+  var a=Math.abs(step);
+  if(a>=10000)return v.toExponential(0);
+  if(a>=1){var s=v.toFixed(a>=10?0:1);return s.indexOf(".")>=0?s.replace(/\.0+$/,""):s}
+  var dec=Math.min(5,Math.max(1,Math.ceil(-Math.log10(a))));
+  return v.toFixed(dec);
+}
+// 在 (ox,oy,W,H) 画坐标系,返回映射函数
+function axesBox(c,ox,oy,W,H,xmin,xmax,ymin,ymax,xlabel,ylabel){
+  c.font="10px ui-monospace,monospace";c.lineWidth=1;
+  var yt=niceTicks(ymin,ymax,4);
+  c.textAlign="right";
+  yt.ticks.forEach(function(v){
+    var y=oy+H-(v-ymin)/(ymax-ymin)*H;
+    c.strokeStyle="rgba(60,66,80,.55)";c.beginPath();c.moveTo(ox,y);c.lineTo(ox+W,y);c.stroke();
+    c.fillStyle="#8b919e";c.fillText(fmtT(v,yt.step),ox-4,y+3);
+  });
+  var xt=niceTicks(xmin,xmax,Math.max(3,Math.floor(W/90)));
+  c.textAlign="center";
+  xt.ticks.forEach(function(v){
+    var x=ox+(v-xmin)/(xmax-xmin)*W;
+    c.strokeStyle="rgba(60,66,80,.3)";c.beginPath();c.moveTo(x,oy);c.lineTo(x,oy+H);c.stroke();
+    c.fillStyle="#8b919e";c.fillText(fmtT(v,xt.step),x,oy+H+11);
+  });
+  c.strokeStyle="#4a5160";c.strokeRect(ox+0.5,oy+0.5,W-1,H-1);
+  if(xlabel){c.textAlign="right";c.fillStyle="#8b919e";c.fillText(xlabel,ox+W,oy-3)}
+  if(ylabel){c.textAlign="left";c.fillStyle="#8b919e";c.fillText(ylabel,ox,oy-3)}
+  c.textAlign="left";
+  return{ox:ox,oy:oy,W:W,H:H,
+    x:function(v){return ox+(v-xmin)/(xmax-xmin)*W},
+    y:function(v){return oy+H-(v-ymin)/(ymax-ymin)*H}};
+}
+var AX_L=36,AX_T=14,AX_R=8,AX_B=16;
+
+// --- 图表 tab 条:热力学/产物/RDF/键长键角/MSD(手卷 canvas,不引图表库) ---
+function prepCv(cv){
+  var w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return null;
+  var dpr=window.devicePixelRatio||1;
+  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr}
+  var c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+  c.fillStyle="#9aa3b2";c.font="10px ui-monospace,monospace";
+  return{c:c,w:w,h:h};
+}
+// 通用折线:series=[{ys,color,xs?}];cursorI 画虚线光标;opt={xlabel,ylabel,y0}
+function drawLines(cv,series,cursorI,opt){
+  opt=opt||{};
+  var p=prepCv(cv);if(!p)return;
+  var mn=1e30,mx=-1e30,xmn=1e30,xmx=-1e30,n=0;
+  series.forEach(function(s){
+    n=Math.max(n,s.ys.length);
+    s.ys.forEach(function(v){if(v<mn)mn=v;if(v>mx)mx=v});
+    if(s.xs)s.xs.forEach(function(v){if(v<xmn)xmn=v;if(v>xmx)xmx=v});
+  });
+  if(!n)return;
+  if(!(xmx>xmn)){xmn=0;xmx=Math.max(1,n-1)}
+  if(opt.y0&&mn>0)mn=0;
+  if(mx-mn<1e-12)mx=mn+1;
+  var pad=(mx-mn)*0.05;mx+=pad;if(!opt.y0)mn-=pad;
+  var a=axesBox(p.c,AX_L,AX_T,p.w-AX_L-AX_R,p.h-AX_T-AX_B,xmn,xmx,mn,mx,opt.xlabel,opt.ylabel);
+  var c=p.c;
+  series.forEach(function(s){
+    c.strokeStyle=s.color;c.lineWidth=1.2;c.beginPath();
+    s.ys.forEach(function(v,k){
+      var xv=s.xs?s.xs[k]:k;
+      var x=a.x(xv),y=a.y(Math.max(mn,Math.min(mx,v)));
+      if(k)c.lineTo(x,y);else c.moveTo(x,y);
+    });
+    c.stroke();
+  });
+  if(cursorI!=null&&cursorI>=0){
+    var s0=series[0],xv=s0.xs?s0.xs[cursorI]:cursorI;
+    if(xv!=null){var xi=a.x(xv);c.strokeStyle="#5b9bff";c.setLineDash([3,3]);c.beginPath();c.moveTo(xi,a.oy);c.lineTo(xi,a.oy+a.H);c.stroke();c.setLineDash([])}
+  }
+}
+// 在已建好的坐标系 a 里画直方图(xs 为 bin 中心)
+function histBars(c,a,xs,hs,color){
+  var bw=hs.length>1?Math.abs(a.x(xs[1])-a.x(xs[0])):a.W;
+  c.fillStyle=color;
+  for(var k=0;k<hs.length;k++){
+    if(hs[k]<=0)continue;
+    var x=a.x(xs[k]),y=a.y(hs[k]);
+    c.fillRect(x-bw/2,y,Math.max(1,bw-0.6),a.oy+a.H-y);
+  }
+}
+function drawSpecies(t){
+  prods.textContent=cur&&cur.fr&&cur.fr.species?("本帧产物  "+cur.fr.species.slice(0,8).map(function(s){return s[0]+"×"+s[1]}).join("\n")):"";
+  if(!speciesTs||!speciesTs.names.length){var p=prepCv(spchart);if(p)p.c.fillText("无产物序列",6,16);return}
+  var pal=["#5b9bff","#e6a23c","#3fbf5f","#e64545","#ab5cd6","#4f8ef7","#f0862f","#d4b44a"];
+  var series=speciesTs.names.slice(0,8).map(function(nm,k){
+    var ys=speciesTs.counts[nm];
+    return{xs:(speciesTs.steps.length===ys.length?speciesTs.steps:null),ys:ys,color:pal[k%pal.length]};
+  });
+  var ci=-1;if(speciesTs.steps.length){var best=1e30;speciesTs.steps.forEach(function(st,k){var d=Math.abs(st-t);if(d<best){best=d;ci=k}})}
+  drawLines(spchart,series,ci,{xlabel:"采样帧",ylabel:"数目(top8)",y0:true});
+}
+function refreshCharts(fr){
+  if(ctab==="thermo")return; // 热力学由 updateThermo 管
+  if(ctab==="prods"){drawSpecies(fr.t);return}
+  if(ctab==="msd"){drawMsd(fr.t);return}
+  var seq=++chartSeq;
+  if(ctab==="rdf"){
+    fetch("/api/traj_rdf?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+cur.idx+"&pair="+encodeURIComponent(rdfPair.value))
+      .then(function(r){return r.json()}).then(function(d){
+        if(seq!==chartSeq||ctab!=="rdf")return;
+        if(d.error){var p=prepCv(rdfchart);if(p)p.c.fillText(d.error,6,16);return}
+        drawLines(rdfchart,[{xs:d.r,ys:d.g,color:"#5b9bff"}],null,{xlabel:"r Å",ylabel:"g(r)"+(d.pair?" "+d.pair.join("-"):""),y0:true});
+      }).catch(function(){});
+  }else if(ctab==="bh"){
+    fetch("/api/traj_bondhist?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+cur.idx)
+      .then(function(r){return r.json()}).then(function(d){
+        if(seq!==chartSeq||ctab!=="bh")return;
+        if(d.error){var p=prepCv(bhchart);if(p)p.c.fillText(d.error,6,16);return}
+        var p=prepCv(bhchart);if(!p)return;
+        // 左半键长 右半键角:各自独立坐标系
+        var c=p.c,halfW=(p.w-10)/2,H=p.h-AX_T-AX_B;
+        function half(xs,hs,ox,color,xlabel,label){
+          if(!xs||!xs.length){c.fillStyle="#9aa3b2";c.fillText("无数据",ox+4,20);return}
+          var mx=1;hs.forEach(function(v){if(v>mx)mx=v});
+          var a=axesBox(c,ox,AX_T,halfW-34,H,xs[0],xs[xs.length-1],0,mx*1.06,xlabel,label);
+          histBars(c,a,xs,hs,color);
+        }
+        half(d.len_x,d.len_h,34,"#5b9bff","键长 Å","Σ="+d.len_h.reduce(function(x,y){return x+y},0)+"("+d.src+")");
+        half(d.ang_x,d.ang_h,10+halfW+30,"#e6a23c","键角 °","Σ="+d.ang_h.reduce(function(x,y){return x+y},0));
+      }).catch(function(){});
+  }
+}
+function loadMsd(){
+  if(!cur)return;
+  msdKey=cur.case+"|"+cur.file+"|"+cur.size+"|"+cur.mtime;
+  fetch("/api/traj_msd?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file))
+    .then(function(r){return r.json()}).then(function(d){
+      if(d.error)return;
+      msdData=d;
+      if(ctab==="msd"&&cur&&cur.fr)drawMsd(cur.fr.t);
+    }).catch(function(){});
+}
+function drawMsd(t){
+  if(!msdData){var p=prepCv(msdchart);if(p)p.c.fillText("MSD 计算中(全轨迹 unwrap)…",6,16);return}
+  var ci=-1,best=1e30;msdData.t.forEach(function(st,k){var d=Math.abs(st-t);if(d<best){best=d;ci=k}});
+  drawLines(msdchart,[{xs:msdData.t,ys:msdData.msd,color:"#3fbf5f"}],ci,{xlabel:"t",ylabel:"MSD Å²",y0:true});
+}
+function fillRdfPairs(){
+  var seen={},opts=['<option value="">全部</option>'];
+  Object.keys(elements).forEach(function(t){seen[elements[t]]=1});
+  var es=Object.keys(seen).sort();
+  es.forEach(function(a){es.forEach(function(b){if(a<=b)opts.push('<option value="'+a+"-"+b+'">'+a+"-"+b+"</option>")})});
+  rdfPair.innerHTML=opts.join("");
+}
+rdfPair.addEventListener("change",function(){if(ctab==="rdf"&&cur&&cur.fr)refreshCharts(cur.fr)});
+
+function loadFrame(i){
+  if(!cur||!frames.length)return;
+  i=Math.max(0,Math.min(frames.length-1,i));
+  var seq=++loadSeq;
+  frameBusy=true;
+  var bq=bondChk.checked?("&bondsrc="+bondSrcSel.value+"&drad="+(distScaleIn.value/100)+(bondBoTouched?"&bo="+(bondBoIn.value/100):"")):"&bonds=0";
+  fetch("/api/traj_frame?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+i+bq)
+    .then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d}})})
+    .then(function(r){
+      frameBusy=false;
+      if(seq!==loadSeq)return; // 竞态:旧帧到达时选择已变,丢弃
+      if(!r.ok){showErr(r.d.error||"帧加载失败");return}
+      showErr("");cur.idx=i;cur.fr=r.d;slider.value=i;
+      var tk=parseInt(trailKIn.value,10);
+      if(tk>0){
+        if(i===lastTrailIdx+1||!trailBuf.length)trailBuf.push({ids:r.d.ids,xyz:r.d.xyz});
+        else trailBuf=[{ids:r.d.ids,xyz:r.d.xyz}];
+        while(trailBuf.length>tk+1)trailBuf.shift();
+        lastTrailIdx=i;
+      }else{trailBuf=[];lastTrailIdx=i}
+      buildFrame(r.d);
+      if(dispOn.checked&&disp.fi!==i)fetchDisp(i);
+    })
+    .catch(function(){frameBusy=false;showErr("网络错误")});
+}
+
+function refreshIndex(initial){
+  if(!cur)return;
+  var seq=++indexSeq;
+  fetch("/api/traj_index?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file))
+    .then(function(r){return r.json()})
+    .then(function(d){
+      if(seq!==indexSeq)return; // 竞态:case 已切换,丢弃陈旧索引响应
+      if(d.error){showErr(d.error);return}
+      var grew=d.frames.length!==frames.length;
+      frames=d.frames;elements=d.elements||{};thermo=d.thermo||null;speciesTs=d.species_ts||null;cur.size=d.size;cur.mtime=d.mtime;
+      chartsBar.style.display="block";
+      fillRdfPairs();
+      var nk=cur.case+"|"+cur.file+"|"+cur.size+"|"+cur.mtime;
+      if(msdKey&&msdKey!==nk){msdData=null;msdKey=null;if(ctab==="msd")loadMsd()}
+      slider.max=Math.max(0,frames.length-1);
+      slider.disabled=playBtn.disabled=!frames.length;
+      setLegend();
+      if(!frames.length){showErr("该文件暂无可解析帧");return}
+      if(initial){loadFrame(liveChk.checked?frames.length-1:0)}
+      else if(grew&&liveChk.checked){loadFrame(frames.length-1)}
+      else if(grew){stat.textContent="新增帧 · "+frames.length+" 帧"}
+    })
+    .catch(function(){});
+}
+
+function loadCases(){
+  fetch("/api/traj_cases").then(function(r){return r.json()}).then(function(list){
+    caseSel.innerHTML="";
+    if(!list.length){caseSel.innerHTML='<option value="">(cases 树下无 .lammpstrj)</option>';return}
+    list.forEach(function(e){
+      var o=document.createElement("option");
+      o.value=e.case+"|"+e.file;
+      o.textContent=e.case+" / "+e.file+" ("+Math.round(e.size/1024)+"KB)";
+      caseSel.appendChild(o);
+    });
+    caseSel.selectedIndex=0;
+    pickCase();
+  }).catch(function(){caseSel.innerHTML='<option value="">清单加载失败</option>'});
+}
+
+function pickCase(){
+  var v=caseSel.value;if(!v)return;
+  var p=v.split("|");
+  cur={case:p[0],file:p[1],idx:0,size:0,mtime:0,_camInit:0};
+  pipeFile.textContent=p[1];
+  frames=[];thermo=null;speciesTs=null;msdData=null;msdKey=null;stopPlay();
+  cnaCache={};disp.data=null;disp.fi=-1;selMask=null;
+  trailBuf=[];trailMesh=null;lastTrailIdx=-1;bondBoTouched=false;
+  loadSeq++;cnaSeq++;disp.seq++;chartSeq++; // 作废旧 case 所有在途响应
+  refreshIndex(true);
+}
+
+function stopPlay(){playing=false;playBtn.textContent="▶";if(playTimer){clearInterval(playTimer);playTimer=null}}
+playBtn.addEventListener("click",function(){
+  if(playing){stopPlay();return}
+  liveChk.checked=false; // 显式播放=脱离跟随最新,末帧循环回 0
+  playing=true;playBtn.textContent="⏸";
+  playTimer=setInterval(function(){
+    if(!frames.length||frameBusy)return; // 帧加载未完成时跳过本拍,防请求互相作废饿死
+    var nxt=(cur.idx||0)+1;
+    if(nxt>=frames.length){if(liveChk.checked){stopPlay();return}nxt=0}
+    loadFrame(nxt);
+  },parseInt(speedSel.value,10));
+});
+speedSel.addEventListener("change",function(){if(playing){stopPlay();playBtn.click()}});
+var sliderTimer=null;
+slider.addEventListener("input",function(){stopPlay();liveChk.checked=false;clearTimeout(sliderTimer);sliderTimer=setTimeout(function(){loadFrame(parseInt(slider.value,10))},120)});
+caseSel.addEventListener("change",pickCase);
+bondChk.addEventListener("change",function(){if(cur&&frames.length)loadFrame(cur.idx||0)});
+colorSel.addEventListener("change",function(){setLegend();if(cur&&cur.fr)buildFrame(cur.fr)});
+// --- 选择 / 切片 / 显示 事件 ---
+function rebuild(){if(cur&&cur.fr)buildFrame(cur.fr)}
+exprGo.addEventListener("click",function(){
+  if(!cur||!cur.fr)return;
+  var expr=exprIn.value.trim();if(!expr)return;
+  fetch("/api/traj_select?case="+encodeURIComponent(cur.case)+"&file="+encodeURIComponent(cur.file)+"&i="+cur.idx+"&expr="+encodeURIComponent(expr))
+    .then(function(r){return r.json()})
+    .then(function(d){
+      if(d.error){selInfo.textContent="✗ "+d.error;return}
+      selMask=d.mask;
+      selInfo.textContent="选中 "+d.count+"/"+cur.fr.natoms+"(冻结于帧"+(cur.idx+1)+")";
+      buildFrame(cur.fr);
+    })
+    .catch(function(){selInfo.textContent="✗ 网络错误"});
+});
+exprClear.addEventListener("click",function(){selMask=null;selInfo.textContent="";rebuild()});
+selModeSel.addEventListener("change",rebuild);
+sliceOn.addEventListener("change",function(){slice.on=sliceOn.checked;rebuild()});
+sliceAxis.addEventListener("change",function(){slice.axis=parseInt(sliceAxis.value,10);rebuild()});
+slicePos.addEventListener("input",function(){slice.pos=slicePos.value/100;sliceVal.textContent=slicePos.value+"%";rebuild()});
+sliceInv.addEventListener("change",function(){slice.invert=sliceInv.checked;rebuild()});
+radMulIn.addEventListener("input",function(){radMul=radMulIn.value/100;radVal.textContent=radMul.toFixed(1)+"×";rebuild()});
+bondMulIn.addEventListener("input",function(){bondMul=bondMulIn.value/100;bondVal.textContent=bondMul.toFixed(1)+"×";rebuild()});
+dispOn.addEventListener("change",function(){
+  if(dispOn.checked&&cur){fetchDisp(cur.idx||0)}
+  else{dispInfo.textContent="";rebuild()}
+});
+dispScaleIn.addEventListener("input",function(){disp.scale=parseInt(dispScaleIn.value,10)/10;dispScaleVal.textContent=disp.scale.toFixed(1)+"×";rebuild()});
+bondSrcSel.addEventListener("change",function(){if(cur&&frames.length)loadFrame(cur.idx||0)});
+var bondParamTimer=null;
+function bondParamReload(){clearTimeout(bondParamTimer);bondParamTimer=setTimeout(function(){if(cur&&frames.length)loadFrame(cur.idx||0)},250)}
+distScaleIn.addEventListener("input",function(){distScaleVal.textContent=(distScaleIn.value/100).toFixed(2)+"×";bondParamReload()});
+bondBoIn.addEventListener("input",function(){bondBoTouched=true;bondBoVal.textContent=(bondBoIn.value/100).toFixed(2);bondParamReload()});
+orthoBtn.addEventListener("click",function(){
+  orthoMode=!orthoMode;camera=orthoMode?orthoCam:perspCam;
+  orthoBtn.textContent=orthoMode?"透视":"正交";
+  vpCap.textContent=orthoMode?"正交":"透视";
+  orthoCam.aspect=perspCam.aspect;applyCam();
+});
+document.querySelectorAll("#pipeList .pi").forEach(function(row){
+  row.addEventListener("click",function(){
+    document.querySelectorAll("#pipeList .pi").forEach(function(r){r.classList.toggle("sel",r===row)});
+    var m=row.dataset.mod;
+    document.querySelectorAll("#pipeParams .pp").forEach(function(pn){pn.style.display=pn.dataset.mod===m?"flex":"none"});
+    if(ANALYSIS_MODS[m])switchTab(m);
+  });
+});
+var ANALYSIS_MODS={thermo:1,prods:1,rdf:1,bh:1,msd:1};
+function switchTab(t){
+  ctab=t;
+  document.querySelectorAll(".cbody").forEach(function(pn){pn.classList.toggle("on",pn.id==="pane_"+ctab)});
+  if(ctab==="msd"&&!msdData)loadMsd();
+  if(cur&&cur.fr)refreshCharts(cur.fr);
+}
+shotBtn.addEventListener("click",function(){
+  renderer.render(scene,camera);
+  var a=document.createElement("a");
+  a.href=renderer.domElement.toDataURL("image/png");
+  a.download="trajview_"+(cur?cur.case+"_f"+(cur.idx+1):"shot")+".png";
+  a.click();
+});
+trailKIn.addEventListener("input",function(){
+  var tk=parseInt(trailKIn.value,10);
+  trailVal.textContent=tk+"帧";
+  while(trailBuf.length>tk+1)trailBuf.shift();
+  if(!tk)trailBuf=[];
+  rebuild();
+});
+setInterval(function(){refreshIndex(false)},5000);
+
+if(typeof THREE==="undefined"){showErr("three.js 未加载(/vendor/three.min.js 缺失)")}
+else{loadCases()}
+})();
+</script>
+</body>
+</html>
