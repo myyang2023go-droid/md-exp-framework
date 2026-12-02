@@ -36,3 +36,13 @@
 ## 联系
 
 Issues/合作：见论文通讯作者联系方式。
+
+---
+
+## JCIM 数据包（837 MB）
+
+完整 PAM–LiCl AWH 分析包（12 体系全部结果/图/分析脚本/决策账/ERRATA 修订总表）作为 Release 资产分发：
+
+**https://github.com/myyang2023go-droid/md-exp-framework/releases/download/jcim-2026-04231d-data/JCIM_submission_package.tar.gz**
+
+解压后按 `data_and_analysis/` 与 `ERRATA_AND_UPDATES.md` 复现。框架源码见本仓库 main 分支。
